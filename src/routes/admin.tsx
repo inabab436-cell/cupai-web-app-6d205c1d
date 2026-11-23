@@ -1,19 +1,20 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Ban, Clock, LogIn, RefreshCw, LogOut, Pencil, Plus, Search, Trash2, CheckCircle2, ReceiptText, XCircle } from "lucide-react";
+import { Ban, Banknote, Clock, LogIn, RefreshCw, LogOut, Pencil, Plus, Search, Trash2, CheckCircle2, ReceiptText, XCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import {
   adminLogout, adminStatus, createMerchant, deleteMerchant,
   getPaymentReceiptUrl, impersonateMerchant, listMerchants, reviewPaymentReceipt,
   updateMerchant, type AdminMerchant,
-  listTeamUploadRequests, renewSubscription,
+  listTeamUploadRequests, renewSubscription, updateBilling,
 } from "@/lib/admin.functions";
 import { timeAgoAr } from "@/lib/subscription-renewal";
 import type { TeamUploadRequest } from "@/lib/team-upload-request";
@@ -66,6 +67,7 @@ function Console({ onOut }: { onOut: () => void }) {
   const [err, setErr] = useState<string | null>(null);
   const [edit, setEdit] = useState<AdminMerchant | "new" | null>(null);
   const [receipt, setReceipt] = useState<AdminMerchant | null>(null);
+  const [billing, setBilling] = useState<AdminMerchant | null>(null);
 
   const load = useCallback(() => { list().then(setRows).catch((e) => setErr(e.message)); }, [list]);
   useEffect(load, [load]);
@@ -150,7 +152,14 @@ function Console({ onOut }: { onOut: () => void }) {
                   الاشتراك: من {fmt(m.subscriptionStartedAt)} إلى {fmt(m.subscriptionEndsAt)}
                 </p>
               )}
+              <p className="mt-1 text-xs text-muted-foreground">
+                المبلغ المستحق: {m.amountDue ? `${m.amountDue} جنيه` : "الافتراضي (299 جنيه)"}
+                {m.paymentNote && " · توجد تفاصيل إضافية"}
+              </p>
               <div className="mt-3 flex flex-wrap gap-2">
+                <Button size="sm" variant="outline" onClick={() => setBilling(m)}>
+                  <Banknote className="ms-1 h-4 w-4" />المبلغ والتفاصيل
+                </Button>
                 {m.paymentReceiptPath && (
                   <Button size="sm" variant="outline" onClick={() => setReceipt(m)}>
                     <ReceiptText className="ms-1 h-4 w-4" />عرض الإيصال
@@ -181,6 +190,7 @@ function Console({ onOut }: { onOut: () => void }) {
         </div>
       </main>
       {edit && <EditDialog target={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load(); }} />}
+      {billing && <BillingDialog merchant={billing} onClose={() => setBilling(null)} onSaved={() => { setBilling(null); load(); }} />}
       {receipt && (
         <ReceiptDialog
           merchant={receipt}
@@ -288,6 +298,38 @@ function EditDialog({ target, onClose, onSaved }: { target: AdminMerchant | "new
           <div className="space-y-1.5"><Label>{isNew ? "كلمة المرور" : "كلمة مرور جديدة (اختياري)"}</Label>
             <Input dir="ltr" type="password" required={isNew} minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} /></div>
           {!isNew && <div className="flex items-center justify-between"><Label>مشترك</Label><Switch checked={subscribed} onCheckedChange={setSubscribed} /></div>}
+          {err && <p className="text-sm text-destructive">{err}</p>}
+          <DialogFooter><Button type="submit">حفظ</Button></DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function BillingDialog({ merchant, onClose, onSaved }: { merchant: AdminMerchant; onClose: () => void; onSaved: () => void }) {
+  const save = useServerFn(updateBilling);
+  const [amountDue, setAmountDue] = useState(merchant.amountDue ?? "");
+  const [paymentNote, setPaymentNote] = useState(merchant.paymentNote ?? "");
+  const [err, setErr] = useState<string | null>(null);
+  const onSubmit = async (e: FormEvent) => {
+    e.preventDefault(); setErr(null);
+    try { await save({ data: { id: merchant.id, amountDue, paymentNote } }); onSaved(); }
+    catch (x) { setErr(x instanceof Error ? x.message : "خطأ"); }
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent dir="rtl">
+        <DialogHeader><DialogTitle>بيانات الدفع — {merchant.name || merchant.email}</DialogTitle></DialogHeader>
+        <form onSubmit={onSubmit} className="space-y-3">
+          <div className="space-y-1.5">
+            <Label>المبلغ المستحق (جنيه)</Label>
+            <Input dir="ltr" inputMode="decimal" placeholder="299" value={amountDue} onChange={(e) => setAmountDue(e.target.value.replace(/[^\d.]/g, ""))} />
+            <p className="text-xs text-muted-foreground">اتركه فارغًا لاستخدام المبلغ الافتراضي 299 جنيه.</p>
+          </div>
+          <div className="space-y-1.5">
+            <Label>تفاصيل إضافية تظهر في صفحة الدفع</Label>
+            <Textarea rows={4} maxLength={1000} value={paymentNote} onChange={(e) => setPaymentNote(e.target.value)} placeholder="مثال: خصم خاص لهذا الشهر" />
+          </div>
           {err && <p className="text-sm text-destructive">{err}</p>}
           <DialogFooter><Button type="submit">حفظ</Button></DialogFooter>
         </form>

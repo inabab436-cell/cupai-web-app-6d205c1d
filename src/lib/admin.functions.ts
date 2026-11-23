@@ -23,6 +23,8 @@ export interface AdminMerchant {
   paymentReceiptSubmittedAt: string | null;
   paymentReceiptStatus: string | null;
   paymentPhone: string | null;
+  amountDue: string | null;
+  paymentNote: string | null;
 }
 
 async function adminSessionConfig() {
@@ -143,6 +145,8 @@ export const listMerchants = createServerFn({ method: "GET" }).handler(
             typeof u.app_metadata?.payment_receipt_status === "string" ? u.app_metadata.payment_receipt_status : null,
           paymentPhone:
             typeof u.app_metadata?.payment_phone === "string" ? u.app_metadata.payment_phone : null,
+          amountDue: typeof u.app_metadata?.amount_due === "string" ? u.app_metadata.amount_due : null,
+          paymentNote: typeof u.app_metadata?.payment_note === "string" ? u.app_metadata.payment_note : null,
         });
       }
       if (data.users.length < 200) break;
@@ -198,6 +202,7 @@ export const updateMerchant = createServerFn({ method: "POST" })
       const { data: cur } = await sb.auth.admin.getUserById(data.id);
       const meta: Record<string, unknown> = { ...(cur.user?.app_metadata ?? {}), subscribed: data.subscribed };
       if (data.subscribed) {
+        meta.ever_subscribed = true;
         // Monthly subscription: the month counts from the moment of activation.
         const start = new Date();
         const end = new Date(start);
@@ -258,6 +263,7 @@ export const reviewPaymentReceipt = createServerFn({ method: "POST" })
       const end = new Date(start);
       end.setMonth(end.getMonth() + 1);
       meta.subscribed = true;
+      meta.ever_subscribed = true;
       meta.subscription_started_at = start.toISOString();
       meta.subscription_ends_at = end.toISOString();
       meta.payment_receipt_status = "approved";
@@ -298,9 +304,28 @@ export const renewSubscription = createServerFn({ method: "POST" })
     const curEnd = typeof meta.subscription_ends_at === "string" ? meta.subscription_ends_at : null;
     const active = meta.subscribed === true && !!curEnd && new Date(curEnd).getTime() > Date.now();
     meta.subscribed = true;
+    meta.ever_subscribed = true;
     if (!active || typeof meta.subscription_started_at !== "string") meta.subscription_started_at = new Date().toISOString();
     meta.subscription_ends_at = renewedEndDate(active ? curEnd : null).toISOString();
     const { error: upErr } = await sb.auth.admin.updateUserById(data.id, { app_metadata: meta });
     if (upErr) throw new Error("تعذّر تجديد الاشتراك: " + upErr.message);
     return { ok: true, endsAt: meta.subscription_ends_at as string };
+  });
+
+/** Set the amount due and extra payment details shown on a merchant's payment page (admin only). */
+export const updateBilling = createServerFn({ method: "POST" })
+  .inputValidator((d: { id: string; amountDue: string; paymentNote: string }) => {
+    const amountDue = str(d?.amountDue, 20);
+    if (amountDue && !/^\d+(\.\d{1,2})?$/.test(amountDue)) throw new Error("المبلغ يجب أن يكون رقمًا.");
+    return { id: uuid(d?.id), amountDue, paymentNote: str(d?.paymentNote, 1000) };
+  })
+  .handler(async ({ data }) => {
+    await requireAdmin();
+    const sb = await admin();
+    const { data: u, error } = await sb.auth.admin.getUserById(data.id);
+    if (error || !u.user) throw new Error("الحساب غير موجود.");
+    const meta = { ...(u.user.app_metadata ?? {}), amount_due: data.amountDue || null, payment_note: data.paymentNote || null };
+    const { error: upErr } = await sb.auth.admin.updateUserById(data.id, { app_metadata: meta });
+    if (upErr) throw new Error("تعذّر حفظ بيانات الدفع: " + upErr.message);
+    return { ok: true };
   });

@@ -28,8 +28,9 @@ function StepHeader({ n, title }: { n: string; title: string }) {
   );
 }
 
-function ReceiptSection({ phone, receiptStatus }: {
+function ReceiptSection({ phone, receiptStatus, renewal }: {
   phone: string;
+  renewal: boolean;
   receiptStatus: "pending_review" | "rejected" | "approved" | null;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -75,7 +76,7 @@ function ReceiptSection({ phone, receiptStatus }: {
         {pending ? (
           <div className="flex items-start gap-2 rounded-xl bg-dashboard-green-soft p-4 text-sm font-semibold leading-relaxed text-dashboard-green">
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-            تم استلام إيصالك — قيد المراجعة. سيتم مراجعة التحويل وتفعيل اشتراكك بعد التأكد من وصول المبلغ.
+            تم استلام إيصالك — قيد المراجعة. سيتم مراجعة التحويل و{renewal ? "تجديد" : "تفعيل"} اشتراكك بعد التأكد من وصول المبلغ.
           </div>
         ) : (
           <>
@@ -86,7 +87,7 @@ function ReceiptSection({ phone, receiptStatus }: {
               </div>
             )}
             <p className="text-sm leading-relaxed text-muted-foreground">
-              بعد تحويل المبلغ، ارفع صورة إيصال التحويل لإرسال طلب تفعيل اشتراكك.
+              بعد تحويل المبلغ، ارفع صورة إيصال التحويل لإرسال طلب {renewal ? "تجديد" : "تفعيل"} اشتراكك.
             </p>
             <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={onPick} />
             {preview && (
@@ -120,12 +121,12 @@ function ReceiptSection({ phone, receiptStatus }: {
 }
 
 const INSTAPAY_URL = "https://ipn.eg/S/cupai/instapay/9AjTZi";
-const AMOUNT = "299";
+const DEFAULT_AMOUNT = "299";
 
 export const Route = createFileRoute("/subscribe")({
   head: () => ({ meta: [
     { title: "الاشتراك · cupai" },
-    { name: "description", content: "ادفع 299 جنيهًا عبر انستا باي لتفعيل اشتراكك." },
+    { name: "description", content: "ادفع عبر انستا باي لتفعيل أو تجديد اشتراكك." },
     { property: "og:title", content: "الاشتراك · cupai" },
     { property: "og:description", content: "ادفع عبر انستا باي وسيتم تفعيل اشتراكك." },
     { property: "og:type", content: "website" },
@@ -141,6 +142,11 @@ function SubscribePage() {
   const [phone, setPhone] = useState(() => {
     try { return localStorage.getItem("cupai_pay_phone") ?? ""; } catch { return ""; }
   });
+  const a = activation.data;
+  const renewal = !!a?.subscribedBefore;
+  const amount = a?.amountDue ?? DEFAULT_AMOUNT;
+  // An old approved receipt belongs to the previous period; a new one is needed once it has expired.
+  const receiptStatus = a?.expired && a.receiptStatus === "approved" ? null : a?.receiptStatus ?? null;
   const phoneValid = /^01[0-9]{9}$/.test(phone.trim());
 
   const onPayClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
@@ -154,15 +160,30 @@ function SubscribePage() {
 
   return (
     <PageShell>
-      <PageHero eyebrow="الاشتراك" icon={<Crown className="h-3.5 w-3.5" />} title="ابدأ الآن بـ 299 جنيهًا" />
+      <PageHero
+        eyebrow={renewal ? "تجديد الاشتراك" : "تفعيل الاشتراك"}
+        icon={<Crown className="h-3.5 w-3.5" />}
+        title={renewal ? `جدّد اشتراكك بـ ${amount} جنيهًا` : `ابدأ الآن بـ ${amount} جنيهًا`}
+      />
 
       <div className="hub-dashboard space-y-5">
+        {a?.expired && (
+          <div className="flex items-start gap-2 rounded-xl bg-dashboard-amber-soft p-4 text-sm font-semibold leading-relaxed text-dashboard-amber">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            انتهى اشتراكك. ادفع المبلغ وارفع الإيصال لتجديد الاشتراك ومتابعة العمل.
+          </div>
+        )}
+        {a?.paymentNote && (
+          <SurfaceCard>
+            <div className="whitespace-pre-line p-5 text-sm font-semibold leading-relaxed">{a.paymentNote}</div>
+          </SurfaceCard>
+        )}
         <SurfaceCard>
           <StepHeader n="١" title="الدفع عبر انستا باي" />
           <div className="space-y-4 p-5">
             <div className="space-y-2">
               <p className="text-center text-sm font-extrabold text-foreground">
-                أرسل {AMOUNT} جنيه مصري فقط لا غير
+                أرسل {amount} جنيه مصري فقط لا غير
               </p>
               <label htmlFor="pay-phone" className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground">
                 <Phone className="h-3.5 w-3.5 text-primary" />
@@ -202,7 +223,7 @@ function SubscribePage() {
           </div>
         </SurfaceCard>
 
-        <ReceiptSection phone={phone} receiptStatus={activation.data?.receiptStatus ?? null} />
+        <ReceiptSection phone={phone} receiptStatus={receiptStatus} renewal={renewal} />
 
         <SurfaceCard>
           <ul className="divide-y divide-border">

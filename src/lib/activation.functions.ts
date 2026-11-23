@@ -13,6 +13,26 @@ export interface ActivationStatus {
   endsAt: string | null;
   receiptStatus: "pending_review" | "rejected" | "approved" | null;
   receiptSubmittedAt: string | null;
+  /** Subscription was active before and its period has ended. */
+  expired: boolean;
+  /** Merchant has had an active subscription before (payment page says "renew"). */
+  subscribedBefore: boolean;
+  /** Amount due set by the admin for this merchant, or null for the default. */
+  amountDue: string | null;
+  /** Extra payment instructions written by the admin for this merchant. */
+  paymentNote: string | null;
+}
+
+function billingFields(meta: Record<string, unknown>) {
+  const endsAt = typeof meta.subscription_ends_at === "string" ? Date.parse(meta.subscription_ends_at) : NaN;
+  const expired = meta.subscribed === true && Number.isFinite(endsAt) && endsAt <= Date.now();
+  const subscribedBefore = meta.subscribed === true || meta.ever_subscribed === true || meta.payment_receipt_status === "approved";
+  return {
+    expired,
+    subscribedBefore,
+    amountDue: typeof meta.amount_due === "string" && meta.amount_due ? meta.amount_due : null,
+    paymentNote: typeof meta.payment_note === "string" && meta.payment_note ? meta.payment_note : null,
+  };
 }
 
 function receiptFields(meta: Record<string, unknown>): Pick<ActivationStatus, "receiptStatus" | "receiptSubmittedAt"> {
@@ -46,6 +66,7 @@ export const getActivationStatus = createServerFn({ method: "GET" }).handler(
       startedAt: typeof meta.subscription_started_at === "string" ? meta.subscription_started_at : null,
       endsAt: typeof meta.subscription_ends_at === "string" ? meta.subscription_ends_at : null,
       ...receiptFields(meta),
+      ...billingFields(meta),
     };
   },
 );
@@ -108,12 +129,12 @@ export const requestActivation = createServerFn({ method: "POST" }).handler(
     const startedAt = typeof meta.subscription_started_at === "string" ? meta.subscription_started_at : null;
     const endsAt = typeof meta.subscription_ends_at === "string" ? meta.subscription_ends_at : null;
     if (meta.subscribed === true)
-      return { subscribed: true, requestedAt: meta.activation_requested_at ?? null, startedAt, endsAt, ...receiptFields(meta) };
+      return { subscribed: true, requestedAt: meta.activation_requested_at ?? null, startedAt, endsAt, ...receiptFields(meta), ...billingFields(meta) };
     const requestedAt = typeof meta.activation_requested_at === "string" ? meta.activation_requested_at : new Date().toISOString();
     const { error } = await sb.auth.admin.updateUserById(id, {
       app_metadata: { ...meta, activation_requested_at: requestedAt },
     });
     if (error) throw new Error("تعذّر إرسال طلب التفعيل، حاول مرة أخرى.");
-    return { subscribed: false, requestedAt, startedAt: null, endsAt: null, ...receiptFields(meta) };
+    return { subscribed: false, requestedAt, startedAt: null, endsAt: null, ...receiptFields(meta), ...billingFields(meta) };
   },
 );
