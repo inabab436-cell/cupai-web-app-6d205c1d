@@ -284,3 +284,23 @@ export const impersonateMerchant = createServerFn({ method: "POST" })
     await ensureProfile(u.user.id);
     return { ok: true };
   });
+
+/** Renew a merchant's subscription for one more month (admin only). */
+export const renewSubscription = createServerFn({ method: "POST" })
+  .inputValidator((d: { id: string }) => ({ id: uuid(d?.id) }))
+  .handler(async ({ data }) => {
+    await requireAdmin();
+    const sb = await admin();
+    const { data: u, error } = await sb.auth.admin.getUserById(data.id);
+    if (error || !u.user) throw new Error("الحساب غير موجود.");
+    const { renewedEndDate } = await import("@/lib/subscription-renewal");
+    const meta: Record<string, unknown> = { ...(u.user.app_metadata ?? {}) };
+    const curEnd = typeof meta.subscription_ends_at === "string" ? meta.subscription_ends_at : null;
+    const active = meta.subscribed === true && !!curEnd && new Date(curEnd).getTime() > Date.now();
+    meta.subscribed = true;
+    if (!active || typeof meta.subscription_started_at !== "string") meta.subscription_started_at = new Date().toISOString();
+    meta.subscription_ends_at = renewedEndDate(active ? curEnd : null).toISOString();
+    const { error: upErr } = await sb.auth.admin.updateUserById(data.id, { app_metadata: meta });
+    if (upErr) throw new Error("تعذّر تجديد الاشتراك: " + upErr.message);
+    return { ok: true, endsAt: meta.subscription_ends_at as string };
+  });

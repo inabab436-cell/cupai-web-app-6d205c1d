@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Ban, LogIn, LogOut, Pencil, Plus, Search, Trash2, CheckCircle2, ReceiptText, XCircle } from "lucide-react";
+import { Ban, Clock, LogIn, RefreshCw, LogOut, Pencil, Plus, Search, Trash2, CheckCircle2, ReceiptText, XCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,8 +13,9 @@ import {
   adminLogout, adminStatus, createMerchant, deleteMerchant,
   getPaymentReceiptUrl, impersonateMerchant, listMerchants, reviewPaymentReceipt,
   updateMerchant, type AdminMerchant,
-  listTeamUploadRequests,
+  listTeamUploadRequests, renewSubscription,
 } from "@/lib/admin.functions";
+import { timeAgoAr } from "@/lib/subscription-renewal";
 import type { TeamUploadRequest } from "@/lib/team-upload-request";
 
 export const Route = createFileRoute("/admin")({
@@ -59,6 +60,7 @@ function Console({ onOut }: { onOut: () => void }) {
   const update = useServerFn(updateMerchant);
   const del = useServerFn(deleteMerchant);
   const imp = useServerFn(impersonateMerchant);
+  const renew = useServerFn(renewSubscription);
   const [rows, setRows] = useState<AdminMerchant[]>([]);
   const [q, setQ] = useState("");
   const [err, setErr] = useState<string | null>(null);
@@ -125,7 +127,11 @@ function Console({ onOut }: { onOut: () => void }) {
                 <div className="min-w-0">
                   <p className="font-semibold">{m.name || "بدون اسم"}</p>
                   <p dir="ltr" className="truncate text-end text-sm text-muted-foreground">{m.email}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">سجّل: {fmt(m.createdAt)} · آخر دخول: {fmt(m.lastSignInAt)}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">سجّل: {fmt(m.createdAt)}</p>
+                  <p className="mt-1 flex items-center gap-1 text-sm font-medium">
+                    <Clock className="h-4 w-4 text-primary" />آخر دخول: {timeAgoAr(m.lastSignInAt)}
+                    {m.lastSignInAt && <span className="text-xs font-normal text-muted-foreground">({fmt(m.lastSignInAt)})</span>}
+                  </p>
                 </div>
                 <div className="flex gap-1">
                   <Badge variant={m.subscribed ? "default" : "secondary"}>{m.subscribed ? "مشترك" : "غير مشترك"}</Badge>
@@ -156,6 +162,11 @@ function Console({ onOut }: { onOut: () => void }) {
                 <Button size="sm" variant="outline" onClick={() => setEdit(m)}><Pencil className="ms-1 h-4 w-4" />تعديل</Button>
                 <Button size="sm" variant="outline" onClick={() => act(() => update({ data: { id: m.id, subscribed: !m.subscribed } }))}>
                   <CheckCircle2 className="ms-1 h-4 w-4" />{m.subscribed ? "إلغاء الاشتراك" : "تفعيل الاشتراك"}
+                </Button>
+                <Button size="sm" onClick={() => {
+                  if (confirm(`تجديد اشتراك ${m.name || m.email} لمدة شهر؟`)) act(() => renew({ data: { id: m.id } }));
+                }}>
+                  <RefreshCw className="ms-1 h-4 w-4" />تجديد الاشتراك
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => act(() => update({ data: { id: m.id, restricted: !m.restricted } }))}>
                   <Ban className="ms-1 h-4 w-4" />{m.restricted ? "رفع التقييد" : "تقييد"}
