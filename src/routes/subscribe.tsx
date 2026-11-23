@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { AlertCircle, ArrowRight, CheckCircle2, Crown, ExternalLink, ImageUp, Loader2, Phone, ShieldCheck } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { PageShell, PageHero, SurfaceCard } from "@/components/layout/page-shell";
@@ -139,9 +139,10 @@ export const Route = createFileRoute("/subscribe")({
 function SubscribePage() {
   const fetchActivation = useServerFn(getActivationStatus);
   const activation = useQuery({ queryKey: ["activation-status"], queryFn: () => fetchActivation() });
-  const [phone, setPhone] = useState(() => {
-    try { return localStorage.getItem("cupai_pay_phone") ?? ""; } catch { return ""; }
-  });
+  const [phone, setPhone] = useState("");
+  useEffect(() => {
+    try { setPhone(localStorage.getItem("cupai_pay_phone") ?? ""); } catch { /* ignore */ }
+  }, []);
   const a = activation.data;
   const renewal = !!a?.subscribedBefore;
   const amount = a?.amountDue ?? DEFAULT_AMOUNT;
@@ -157,6 +158,17 @@ function SubscribePage() {
     }
     try { localStorage.setItem("cupai_pay_phone", phone.trim()); } catch { /* ignore */ }
   };
+
+  if (activation.isPending || (a?.subscribed && !a.expired)) {
+    return (
+      <PageShell>
+        <div className="flex items-center justify-center gap-2 py-12 text-muted-foreground" role="status">
+          <Loader2 className="h-5 w-5 animate-spin" />
+          {a?.subscribed ? "اشتراكك فعال — جارٍ العودة إلى حسابك…" : "جارٍ التحقق من الاشتراك…"}
+        </div>
+      </PageShell>
+    );
+  }
 
   return (
     <PageShell>
