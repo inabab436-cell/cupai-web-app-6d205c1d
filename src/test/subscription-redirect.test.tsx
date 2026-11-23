@@ -20,6 +20,22 @@ function mount() {
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("Subscription redirect recovery", () => {
+  it.each(["/dashboard", "/orders", "/conversations", "/products", "/settings/payment-methods"])(
+    "lets an expired merchant leave renewal for %s after seeing it",
+    async (destination) => {
+      mocks.pathname = "/subscribe";
+      mocks.fetchStatus.mockResolvedValue({ subscribed: true, expired: true });
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const view = render(<QueryClientProvider client={client}><ExpiredSubscriptionGuard /></QueryClientProvider>);
+      await waitFor(() => expect(client.getQueryData(["activation-status"])).toEqual({ subscribed: true, expired: true }));
+      mocks.fetchStatus.mockClear();
+      mocks.pathname = destination;
+      view.rerender(<QueryClientProvider client={client}><ExpiredSubscriptionGuard /></QueryClientProvider>);
+      await waitFor(() => expect(mocks.fetchStatus).toHaveBeenCalled());
+      await act(async () => {});
+      expect(mocks.navigate).not.toHaveBeenCalled();
+    },
+  );
   it("leaves an open renewal page after the admin renews the subscription", async () => {
     mocks.pathname = "/subscribe";
     mocks.fetchStatus.mockResolvedValue({ subscribed: true, expired: true });

@@ -14,3 +14,4 @@
 - Track migration capabilities and blockers separately; bundled source is not a verified data or identity migration.
 - Customer storefront presentation stays scoped to merchant-browse; browsing cards open existing product details for variant selection and purchasing, keeping order and payment logic unchanged.
 - Subscription redirects must use fresh status shared with the activation query cache and periodically recheck payment, account and onboarding; this lets admin renewal release an open account and keeps subscription displays consistent.
+- Expiry reminders redirect only once per subscription period during an open app visit, including direct payment visits; subsequent merchant navigation must work while customer-facing expiry enforcement remains unchanged.
