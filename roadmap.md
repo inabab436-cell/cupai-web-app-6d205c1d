@@ -1,6 +1,7 @@
 # Project copy
 
 ## Subscription redirect repair
+- [x] Reproduced and fixed quick navigation before payment status loads; tested all nine guarded merchant destinations.
 - [x] Reproduced repeated redirects on five merchant destinations; limit the expiry reminder to once per period per open visit. All 14 regression tests pass; mobile navigation leaves payment (dashboard opens welcome in the unconfigured preview).
 - [x] Read all subscription surfaces; correct account/welcome status refresh and add payment-error escape controls without changing records or permissions.
 - [x] Refresh payment status and leave the renewal page when the subscription becomes active.
