@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeft, ArrowRight, Check, CreditCard, Eye, ImagePlus, Loader2,
   Package, PartyPopper, Rocket, ShieldCheck, ShoppingBag, Store, Truck,
@@ -13,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { completeSetup } from "@/lib/auth.functions";
 import { getSiteState, updateWebsiteIdentity, uploadWebsiteLogo } from "@/lib/website.functions";
-import { getActivationStatus, requestActivation, type ActivationStatus } from "@/lib/activation.functions";
+import { getActivationStatus } from "@/lib/activation.functions";
 import { ONBOARDING_DONE_KEY } from "@/lib/onboarding";
 
 export const Route = createFileRoute("/welcome")({
@@ -59,9 +60,9 @@ function WelcomePage() {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const [activation, setActivation] = useState<ActivationStatus | null>(null);
   const loadActivation = useServerFn(getActivationStatus);
-  const sendActivation = useServerFn(requestActivation);
+  const { data: activation } = useQuery({ queryKey: ["activation-status"], queryFn: () => loadActivation() });
+  const active = activation?.subscribed === true && !activation.expired;
 
   useEffect(() => {
     loadSite()
@@ -72,11 +73,9 @@ function WelcomePage() {
         setPublicUrl(s.public_url);
       })
       .catch(() => {});
-    loadActivation().then(setActivation).catch(() => {});
-  }, [loadSite, loadActivation]);
+  }, [loadSite]);
 
   const activate = () => {
-    void sendActivation;
     try { window.localStorage.setItem(ONBOARDING_DONE_KEY, "1"); } catch { /* ignore */ }
     void finishSetup().catch(() => {});
     window.location.assign("/subscribe");
@@ -230,7 +229,7 @@ function WelcomePage() {
                 </Button>
               ) : null}
 
-              {activation?.subscribed ? (
+              {active ? (
                 <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-muted-foreground">
                   متجرك مفعّل ويستقبل الطلبات. تابع طلباتك ومحادثاتك من لوحة التحكم.
                 </p>
@@ -261,7 +260,7 @@ function WelcomePage() {
               )}
 
               <div className="mt-6 flex flex-col items-center gap-2">
-                {activation?.subscribed ? (
+                {active ? (
                   <Button size="lg" className="w-full sm:w-auto sm:px-10" onClick={finish} disabled={busy}>
                     الذهاب إلى لوحة التحكم <ArrowLeft className="mr-1 h-4 w-4" />
                   </Button>

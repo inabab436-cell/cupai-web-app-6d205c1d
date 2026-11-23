@@ -13,14 +13,15 @@ export function ExpiredSubscriptionGuard() {
   const fetchStatus = useServerFn(getActivationStatus);
   const queryClient = useQueryClient();
   const paymentPage = pathname === "/subscribe";
+  const statusPage = paymentPage || pathname === "/account" || pathname === "/welcome";
   const paymentStatus = useQuery({
     queryKey: ["activation-status"],
     queryFn: () => fetchStatus(),
-    enabled: paymentPage,
+    enabled: statusPage,
     staleTime: 0,
     refetchOnMount: "always",
     refetchOnWindowFocus: "always",
-    refetchInterval: paymentPage ? 10_000 : false,
+    refetchInterval: statusPage ? 10_000 : false,
   });
   const guarded = MERCHANT_PATHS.some((p) => pathname === p || pathname.startsWith(p + "/") || pathname.startsWith(p + "."));
   useEffect(() => {

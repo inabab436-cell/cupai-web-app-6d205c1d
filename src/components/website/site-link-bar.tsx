@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Camera, Copy, ExternalLink, ImageIcon, Settings, Trash2 } from "lucide-react";
 
@@ -38,9 +39,10 @@ function useSite() {
 
 /** Explains who can open the store link based on the subscription state. */
 function SubscriptionVisibilityNote() {
-  const { data: a } = useQuery({ queryKey: ["activation-status"], queryFn: () => getActivationStatus() });
+  const fetchActivation = useServerFn(getActivationStatus);
+  const { data: a } = useQuery({ queryKey: ["activation-status"], queryFn: () => fetchActivation() });
   if (!a) return null;
-  const expired = a.subscribed && !!a.endsAt && new Date(a.endsAt).getTime() <= Date.now();
+  const expired = a.expired;
   if (a.subscribed && !expired) return null;
   return (
     <p className="mt-3 rounded-md bg-muted px-3 py-2 text-xs leading-relaxed text-muted-foreground">

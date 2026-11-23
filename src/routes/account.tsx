@@ -78,7 +78,8 @@ function AccountPage() {
   const subscribed = activation.data?.subscribed === true;
   const startedAt = activation.data?.startedAt ?? null;
   const endsAt = activation.data?.endsAt ?? null;
-  const expired = subscribed && !!endsAt && new Date(endsAt).getTime() <= Date.now();
+  const expired = activation.data?.expired === true;
+  const active = subscribed && !expired;
   const fmtDate = (d: string | null) =>
     d ? new Date(d).toLocaleDateString("ar-EG", { dateStyle: "medium" }) : "—";
   const storePath = site?.brand_slug ? `/c/${site.brand_slug}` : null;
@@ -120,8 +121,8 @@ function AccountPage() {
               <span className="block truncate text-lg font-extrabold">{site?.brand_name || "متجرك"}</span>
               <span dir="ltr" className="hub-latin mt-1 block truncate text-left text-xs text-muted-foreground">{email ?? "—"}</span>
             </span>
-            <span className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold ${subscribed ? "bg-dashboard-green-soft text-dashboard-green" : "bg-dashboard-amber-soft text-dashboard-amber"}`}>
-              <Crown className="h-3 w-3" /> {subscribed ? "مشترك" : "غير مشترك"}
+            <span className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold ${active ? "bg-dashboard-green-soft text-dashboard-green" : "bg-dashboard-amber-soft text-dashboard-amber"}`}>
+              <Crown className="h-3 w-3" /> {active ? "مشترك" : expired ? "انتهى الاشتراك" : "غير مشترك"}
             </span>
           </div>
         </SurfaceCard>
@@ -131,15 +132,15 @@ function AccountPage() {
           <div className="divide-y divide-border">
             <Row icon={<Mail className="h-4 w-4" />} label="البريد الإلكتروني" value={email ?? "—"} mono />
             <Row icon={<Crown className="h-4 w-4" />} label="الباقة" value="ابدأ فورًا — 299ج شهريًا"
-              action={subscribed ? undefined : (
+              action={active ? undefined : (
                 <Link to="/subscribe" className="flex shrink-0 items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground hover:opacity-90">
-                  <CreditCard className="h-3.5 w-3.5" /> دفع
+                  <CreditCard className="h-3.5 w-3.5" /> {activation.data?.subscribedBefore ? "تجديد الاشتراك" : "دفع"}
                 </Link>
               )} />
-            {!subscribed && activation.data?.receiptStatus === "pending_review" && (
+            {!active && activation.data?.receiptStatus === "pending_review" && (
               <Row icon={<ShieldCheck className="h-4 w-4" />} label="إثبات الدفع" value="قيد المراجعة" />
             )}
-            {!subscribed && activation.data?.receiptStatus === "rejected" && (
+            {!active && activation.data?.receiptStatus === "rejected" && (
               <Row icon={<AlertTriangle className="h-4 w-4" />} label="إثبات الدفع" value="مرفوض — ارفع إيصالًا جديدًا"
                 action={
                   <Link to="/subscribe" className="flex shrink-0 items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground hover:opacity-90">

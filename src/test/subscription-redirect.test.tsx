@@ -48,9 +48,22 @@ describe("Subscription redirect recovery", () => {
 
   it("keeps account access available even with an expired subscription", async () => {
     mocks.pathname = "/account";
+    mocks.fetchStatus.mockResolvedValue({ subscribed: true, expired: true });
     mount();
-    await act(async () => {});
-    expect(mocks.fetchStatus).not.toHaveBeenCalled();
+    await waitFor(() => expect(mocks.fetchStatus).toHaveBeenCalled());
+    expect(mocks.navigate).not.toHaveBeenCalled();
+  });
+
+  it("does not navigate based on another account's stale cached subscription", async () => {
+    mocks.pathname = "/subscribe";
+    let resolveStatus: ((status: { subscribed: boolean; expired: boolean }) => void) | undefined;
+    mocks.fetchStatus.mockImplementation(() => new Promise((resolve) => { resolveStatus = resolve; }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(["activation-status"], { subscribed: true, expired: false });
+    render(<QueryClientProvider client={client}><ExpiredSubscriptionGuard /></QueryClientProvider>);
+    await waitFor(() => expect(mocks.fetchStatus).toHaveBeenCalled());
+    expect(mocks.navigate).not.toHaveBeenCalled();
+    await act(async () => { resolveStatus?.({ subscribed: true, expired: true }); });
     expect(mocks.navigate).not.toHaveBeenCalled();
   });
 });

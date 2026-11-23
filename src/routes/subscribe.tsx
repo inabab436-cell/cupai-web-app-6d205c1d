@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { PageShell, PageHero, SurfaceCard } from "@/components/layout/page-shell";
 import { getActivationStatus, submitPaymentReceipt } from "@/lib/activation.functions";
+import { Button } from "@/components/ui/button";
 
 const RECEIPT_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const RECEIPT_MAX = 5 * 1024 * 1024;
@@ -159,6 +160,17 @@ function SubscribePage() {
     try { localStorage.setItem("cupai_pay_phone", phone.trim()); } catch { /* ignore */ }
   };
 
+  if (activation.isError) {
+    return (
+      <PageShell>
+        <div className="flex flex-col items-center gap-4 py-12 text-center">
+          <p className="text-muted-foreground">تعذّر التحقق من الاشتراك. حاول مرة أخرى.</p>
+          <Button variant="outline" onClick={() => void activation.refetch()}>إعادة المحاولة</Button>
+          <Button asChild variant="link"><Link to="/account">العودة إلى حسابي</Link></Button>
+        </div>
+      </PageShell>
+    );
+  }
   if (activation.isPending || (a?.subscribed && !a.expired)) {
     return (
       <PageShell>
