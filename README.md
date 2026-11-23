@@ -1,14 +1,12 @@
-# CupAI Web App
+# Cupai Web
 
-انسخ المشروع كله
-
-https://github.com/inabab436-cell/cupai-web-app-2f216153.git
+اريد ان اتصل بمشروع في في جيت هاب هنا حتي يتم رفعه هنا وأقومب التعديل عليه مباشرة
 
 This project was built with [Lovable](https://lovable.dev).
 
 ## Build with Lovable
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/0c5b8e50-c54c-4acd-8e44-fb28bfae4f67).
+Continue developing this project in the [Lovable editor](https://lovable.dev/projects/b764b657-c9d8-4d28-af37-208f4546187d).
 
 - **Ship faster**: describe what you want to build and Lovable handles the code.
 - **Stay in sync**: every change made in Lovable is committed straight to this repository.
